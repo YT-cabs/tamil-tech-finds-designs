@@ -1,0 +1,36 @@
+name: Temp unpack design store
+on:
+  push:
+    paths:
+      - '.github/workflows/temp-unpack.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and unpack site zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p /tmp/dl /tmp/unpacked
+          gh release download temp-site-upload-20261228-v4 --pattern '*.zip' --dir /tmp/dl
+          unzip -q -o /tmp/dl/*.zip -d /tmp/unpacked
+          find . -maxdepth 1 ! -name '.github' ! -name '.git' ! -name '.' -exec rm -rf {} +
+          shopt -s dotglob
+          cp -a /tmp/unpacked/* .
+          echo "ROOT:"; ls -la
+          echo "POSTER_FILES:"; find images -type f 2>/dev/null | wc -l || true
+          echo "POSTER_DISTINCT_SHA256:"; find images -type f -exec sha256sum {} + 2>/dev/null | cut -d' ' -f1 | sort -u | wc -l || true
+          echo "V4_POSTER_FILES:"; find images -type f -iname '*v4*' 2>/dev/null | wc -l || true
+          echo "REEL_FILES:"; find reels -type f 2>/dev/null | wc -l || true
+          echo "V4_MENTIONS_INDEX:"; grep -o -i 'v4' index.html 2>/dev/null | wc -l || true
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'Publish updated design store site' || echo 'No changes'
+          git push
+          gh release delete temp-site-upload-20261228-v4 --yes --cleanup-tag || true
