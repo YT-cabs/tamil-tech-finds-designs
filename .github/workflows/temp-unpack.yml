@@ -1,0 +1,41 @@
+name: Temp unpack design store
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download, unpack and publish site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eux
+          mkdir -p /tmp/dl /tmp/unpack
+          gh release download temp-upload-20261228 --pattern 'tamil-tech-finds-design-store.zip' --dir /tmp/dl
+          ls -lh /tmp/dl
+          unzip -q /tmp/dl/tamil-tech-finds-design-store.zip -d /tmp/unpack
+          find /tmp/unpack -maxdepth 3 -print | head -n 300
+          SRC=/tmp/unpack
+          if [ ! -f "$SRC/index.html" ]; then
+            CANDIDATE=$(find /tmp/unpack -mindepth 2 -maxdepth 4 -name index.html | head -n 1)
+            test -n "$CANDIDATE"
+            SRC=$(dirname "$CANDIDATE")
+          fi
+          test -f "$SRC/index.html"
+          echo "SRC=$SRC"
+          echo "Total files: $(find "$SRC" -type f | wc -l)"
+          find "$SRC" -type f | sort | head -n 300
+          rsync -a --delete --exclude '.git/' --exclude '.github/' "$SRC"/ ./
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git status --short | head -n 300
+          if git diff --cached --quiet; then
+            echo 'No changes to publish'
+          else
+            git commit -m 'Publish updated design store (100 posters, 20 reels with voice, shop marketing pack)'
+            git push
+          fi
