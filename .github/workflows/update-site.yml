@@ -1,0 +1,45 @@
+name: Temporary update site
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/update-site.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack zip and replace site
+        run: |
+          set -eux
+          unzip -l tamil-tech-finds-design-store.zip
+          rm -rf /tmp/site
+          mkdir -p /tmp/site
+          unzip -q tamil-tech-finds-design-store.zip -d /tmp/site
+          find /tmp/site -type f | sort
+          SRC=/tmp/site
+          if [ ! -f "$SRC/index.html" ]; then
+            FOUND=$(find "$SRC" -maxdepth 3 -name index.html | head -n 1)
+            if [ -n "$FOUND" ]; then SRC=$(dirname "$FOUND"); fi
+          fi
+          echo "Site source: $SRC"
+          find "$SRC" -type f | sort
+          test -f "$SRC/index.html"
+          rm -rf "$SRC/.github"
+          find "$SRC" -name '*.zip' -delete
+          find "$SRC" -name '.DS_Store' -delete
+          rm -rf images
+          cp -a "$SRC"/. ./
+          rm -f tamil-tech-finds-design-store.zip
+          rm -f .github/workflows/update-site.yml
+          echo 'Images now in repo:'
+          find images -type f | sort
+          echo "Image count: $(find images -type f | wc -l)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git status --short
+          git commit -m 'Update design store with new samples, remove old samples'
+          git push
